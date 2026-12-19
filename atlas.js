@@ -17,6 +17,26 @@ function siteRole(s){
  }
  return 'structure'
 }
+function siteCategory(s){
+ const id=s.name.slice(3)
+ if(id.startsWith('sam_cover')||id.startsWith('spaa'))return 'short_sam'
+ if(id.startsWith('tactical'))return 'mlrs'
+ return LEGEND.map(([prefix])=>prefix).find(prefix=>id.startsWith(prefix))||'other'
+}
+let legendType=null
+const framed=new Map()
+const LEGEND=[['strongpoint','Strongpoints'],['base','Vehicle depots'],['fuel','Fuel depots'],['ammo','Ammo depots'],['short_sam','Short SAM sites'],['long_sam','Long SAM sites'],['longrange','Radar sites'],['airfield','Airfields'],['coastal','Coastal sites'],['mlrs','Mobile sites']]
+// Site summary symbols get a dark plate with a keyline (team colour; yellow for long-range sites) so they read as "sites" and are distinct from the bare unit icons drawn when zoomed in.
+function siteIcon(s){
+  const type=siteRole(s)
+  const key='site'+el('symbols').value+s.team+type+(/^(long_sam|longrange)/.test(s.name.slice(3))?'!':'')
+  if(framed.has(key))return framed.get(key)
+  const icon=symbol(s,null),w=icon.naturalWidth||22,h=icon.naturalHeight||17,pad=3
+  const outline=key.endsWith('!')?'#f6e05e':color(s)
+  const svg=`<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="${w+2*pad}" height="${h+2*pad}"><rect width="${w+2*pad}" height="${h+2*pad}" rx="2.5" fill="#000c"/><rect x=".75" y=".75" width="${w+2*pad-1.5}" height="${h+2*pad-1.5}" rx="2" fill="none" stroke="${outline}" stroke-width="1.5"/><image x="${pad}" y="${pad}" width="${w}" height="${h}" xlink:href="${icon.src}"/></svg>`
+  const image=new Image();image.onload=queueDraw;image.src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(svg);framed.set(key,image)
+  return image
+}
 const basic={aircraft_carrier:'ship',frigate:'ship',destroyer:'ship',tank:'medium_tank',ifv:'light_tank',sam:'airdefence',radar_station:'scouting',artillery:'tracked',mlrs:'tracked',tbm:'wheeled'}
 function symbol(s,u){
  const style=el('symbols').value
@@ -49,7 +69,8 @@ function zoom(f,a=w/2,b=h/2){
 const tip=el('hoverName')
 function nearest(a,b){
  let best,limit=13
- for(const hit of hits){
+  for(const hit of hits){
+  if(legendType&&siteCategory(hit.s)!==legendType)continue
   const distance=Math.hypot(hit.a-a,hit.b-b)
   if(distance<=limit){best=hit;limit=distance}
  }
@@ -88,20 +109,23 @@ function draw(){
  ctx.beginPath();ctx.arc(...screen(u.world_pos),u.threat_range*scale,0,7);ctx.globalAlpha=.32;ctx.stroke();ctx.globalAlpha=1
  }
  }
- function mark(s,u,representative=u){
- const [a,b]=screen((u||s).world_pos)
- if(a< -10||a>w+10||b< -10||b>h+10)return
- const icon=symbol(s,representative)
- if(!icon.naturalWidth)return
- const size=Math.min(26,15+3*Math.log2(Math.max(1,d/Math.min(w,h))))*(u ? 0.9 : 1)
- const ratio=size/Math.max(icon.naturalWidth,icon.naturalHeight)
- const iw=icon.naturalWidth*ratio,ih=icon.naturalHeight*ratio
- ctx.drawImage(icon,Math.round(a-iw/2),Math.round(b-ih/2),iw,ih)
- hits.push({a,b,s,u})
- }
- const detail=on('units')&&d/Math.min(w,h)>=3
- if(!detail)for(const {s} of rows)mark(s,null,null)
- if(detail)for(const {s,us} of rows)for(const u of us)if(u.world_pos&&!u.unplaced)mark(s,u)
+  function mark(s,u,representative=u){
+  const [a,b]=screen((u||s).world_pos)
+  if(a< -10||a>w+10||b< -10||b>h+10)return
+  const icon=u?symbol(s,representative):siteIcon(s)
+  if(!icon.naturalWidth)return
+  const size=Math.min(26,15+3*Math.log2(Math.max(1,d/Math.min(w,h))))*(u ? 0.9 : 1)
+  const ratio=size/Math.max(icon.naturalWidth,icon.naturalHeight)
+  const iw=icon.naturalWidth*ratio,ih=icon.naturalHeight*ratio
+  if(legendType&&siteCategory(s)!==legendType)ctx.globalAlpha=.15
+  ctx.drawImage(icon,Math.round(a-iw/2),Math.round(b-ih/2),iw,ih);ctx.globalAlpha=1
+  hits.push({a,b,s,u})
+  }
+  const zoomed=d/Math.min(w,h)>=3
+  // Zoomed out: framed site symbols only. Zoomed in: site symbols are removed and only unit icons remain, whatever the Units checkbox says.
+  if(zoomed){if(on('units'))for(const {s,us} of rows)for(const u of us)if(u.world_pos&&!u.unplaced)mark(s,u)}
+  else for(const {s} of rows)mark(s,null,null)
+  if(legendType)for(const {s} of rows)if(siteCategory(s)===legendType){ctx.strokeStyle='#f6e05e';ctx.lineWidth=2;ctx.beginPath();ctx.arc(...screen(s.world_pos),18,0,Math.PI*2);ctx.stroke();ctx.lineWidth=1.5}
  if(selection&&hits.some(hit=>(hit.u||hit.s)===selection)){
   ctx.strokeStyle='white';ctx.beginPath();ctx.arc(...screen(selection.world_pos),14,0,Math.PI*2);ctx.stroke()
  }
@@ -144,14 +168,20 @@ function load(){
  map=maps[el('region').selectedIndex];points=[];img.src=map.src;fit();filter()
 }
 function resize(){
- w=canvas.clientWidth;h=canvas.clientHeight;canvas.width=w*devicePixelRatio;canvas.height=h*devicePixelRatio;ctx.scale(devicePixelRatio,devicePixelRatio);fit()
+  const oldW=w,oldH=h
+  const center=oldW&&oldH?world(oldW/2,oldH/2):null
+  w=canvas.clientWidth;h=canvas.clientHeight;canvas.width=w*devicePixelRatio;canvas.height=h*devicePixelRatio;ctx.scale(devicePixelRatio,devicePixelRatio)
+  if(center){x=w/2-center[0]*scale;y=h/2+center[2]*scale;draw()}else fit()
 }
-for(const [prefix,label] of Object.entries({strongpoint:'Strongpoints',base:'Vehicle depots',fuel:'Fuel depots',ammo:'Ammo depots',short_sam:'Short SAM sites',long_sam:'Long SAM sites',longrange:'Radar sites',airfield:'Airfields',coastal:'Coastal sites',mlrs:'Mobile sites'})){
- const item=document.createElement('span'),icon=new Image()
- icon.src=symbol({name:'t1_'+prefix,team:1},null).src
- item.append(icon,document.createTextNode(label))
- el('legendItems').append(item)
+for(const [prefix,label] of LEGEND){
+  const btn=document.createElement('button'),icon=new Image()
+  icon.src=siteIcon({name:'t1_'+prefix,team:1}).src;icon.alt=''
+  btn.dataset.type=prefix;btn.append(icon,document.createTextNode(label))
+  btn.onclick=()=>{legendType=legendType===prefix?null:prefix;renderLegend();draw()}
+  el('legendItems').append(btn)
 }
+function renderLegend(){for(const b of el('legendItems').children){b.classList.toggle('active',b.dataset.type===legendType);b.setAttribute('aria-pressed',String(b.dataset.type===legendType))}}
+el('siteLegend').open=true
 maps.forEach(m=>el('region').add(new Option(m.label)))
 eras.forEach(e=>el('era').add(new Option(e.label)))
 el('meta').textContent='Unofficial fan map · War Thunder © Gaijin Entertainment · Missions v'+version+' · Updated '+new Date(checked).toLocaleDateString()+' · '

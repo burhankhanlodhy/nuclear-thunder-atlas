@@ -14,7 +14,8 @@ main{grid-column:2;grid-row:1}
  aside{grid-column:1;grid-row:1}main{grid-column:1;grid-row:2}
  body.sidebar-hidden{grid-template-columns:100%;grid-template-rows:0 minmax(0,1fr)}
 }
-#legendItems{display:grid;grid-template-columns:1fr 1fr;gap:5px;margin-top:8px}#legendItems span{display:flex;align-items:center;gap:6px;font-size:11px}#legendItems img{width:22px;height:20px;object-fit:contain}summary{cursor:pointer;color:#e7c276}</style>
+#legendItems{display:grid;grid-template-columns:1fr 1fr;gap:5px;margin-top:8px}#legendItems button{display:flex;align-items:center;gap:6px;font-size:11px;padding:4px 6px;text-align:left;border-radius:5px}#legendItems img{width:22px;height:20px;object-fit:contain}summary{cursor:pointer;color:#e7c276}
+#legendItems button.active{border-color:#f6e05e;box-shadow:0 0 0 1px #f6e05e inset}#legendItems small{margin-left:auto}</style>
 <aside><header><svg viewBox="0 0 40 40"><circle cx="20" cy="20" r="17" stroke="#e7c276" fill="none"/><path d="M20 2L32 32 20 24 8 32Z" fill="#e7c276"/></svg><div><strong>VECTOR</strong><br><small>NUCLEAR THUNDER ATLAS</small></div></header>
 <select id="region" aria-label="Map"></select><div class="row"><select id="era" aria-label="BR range"></select><select id="side" aria-label="Mission"><option>Standard</option><option>Mirrored</option></select></div>
 <div class="row"><label style="color:#61d8ff"><input type="checkbox" checked id="one">Team 1</label><label style="color:#ff8878"><input type="checkbox" checked id="two">Team 2</label></div>
