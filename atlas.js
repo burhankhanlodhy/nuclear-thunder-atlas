@@ -146,6 +146,12 @@ function load(){
 function resize(){
  w=canvas.clientWidth;h=canvas.clientHeight;canvas.width=w*devicePixelRatio;canvas.height=h*devicePixelRatio;ctx.scale(devicePixelRatio,devicePixelRatio);fit()
 }
+for(const [prefix,label] of Object.entries({strongpoint:'Strongpoints',base:'Vehicle depots',fuel:'Fuel depots',ammo:'Ammo depots',short_sam:'Short SAM sites',long_sam:'Long SAM sites',longrange:'Radar sites',airfield:'Airfields',coastal:'Coastal sites',mlrs:'Mobile sites'})){
+ const item=document.createElement('span'),icon=new Image()
+ icon.src=symbol({name:'t1_'+prefix,team:1},null).src
+ item.append(icon,document.createTextNode(label))
+ el('legendItems').append(item)
+}
 maps.forEach(m=>el('region').add(new Option(m.label)))
 eras.forEach(e=>el('era').add(new Option(e.label)))
 el('meta').textContent='Unofficial fan map · War Thunder © Gaijin Entertainment · Missions v'+version+' · Updated '+new Date(checked).toLocaleDateString()+' · '
