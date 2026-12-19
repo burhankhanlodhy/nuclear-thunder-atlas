@@ -99,8 +99,9 @@ function draw(){
  ctx.drawImage(icon,Math.round(a-iw/2),Math.round(b-ih/2),iw,ih)
  hits.push({a,b,s,u})
  }
- for(const {s,representative} of rows)mark(s,null,representative)
- if(on('units'))for(const {s,us} of rows)for(const u of us)if(u.world_pos&&!u.unplaced)mark(s,u)
+ const detail=on('units')&&d/Math.min(w,h)>=3
+ if(!detail)for(const {s} of rows)mark(s,null,null)
+ if(detail)for(const {s,us} of rows)for(const u of us)if(u.world_pos&&!u.unplaced)mark(s,u)
  if(selection&&hits.some(hit=>(hit.u||hit.s)===selection)){
   ctx.strokeStyle='white';ctx.beginPath();ctx.arc(...screen(selection.world_pos),14,0,Math.PI*2);ctx.stroke()
  }
@@ -153,6 +154,12 @@ el('region').onchange=load
 el('symbols').onchange=filter
 for(const id of ['era','side','one','two','query'])el(id).oninput=filter
 for(const id of ['rings','routes','units'])el(id).onchange=draw
+el('sidebarToggle').onclick=()=>{
+ const hidden=document.body.classList.toggle('sidebar-hidden')
+ el('sidebarToggle').textContent=hidden?'Show menu':'Hide menu'
+ el('sidebarToggle').setAttribute('aria-expanded',String(!hidden))
+ resize()
+}
 el('fit').onclick=fit;el('plus').onclick=()=>zoom(2);el('minus').onclick=()=>zoom(.5)
 function clearSelection(){
  selection=null
